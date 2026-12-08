@@ -127,10 +127,24 @@ label.toggle{cursor:pointer;align-items:center}
 .about p{margin:0;padding:12px 16px;font-size:15px;line-height:20px;color:var(--label2)}
 .about p+p{border-top:.5px solid var(--sep)}
 .about b{color:var(--label);font-weight:600}
+.site-foot{max-width:900px;margin:28px auto 0;padding:0 32px;display:flex;flex-wrap:wrap;gap:4px 20px;font-size:13px;line-height:18px}
+.site-foot a,.legal-text a,.back a{color:var(--accent);text-decoration:none}
+.site-foot a{display:inline-flex;align-items:center;min-height:44px}
+.site-foot a:hover,.legal-text a:hover,.back a:hover{text-decoration:underline}
+.legal-page main{margin-top:0;max-width:720px}
+.legal-page .back{margin:24px 4px 0;font-size:15px}
+.legal-page .back a{display:inline-flex;align-items:center;min-height:44px}
+.legal-page .back a::before{content:"‹";font-size:22px;margin-right:6px}
+.legal-page h1{margin-top:8px}
+.legal-text{background:var(--bg2);border-radius:var(--r-lg);padding:4px 20px 20px;margin-top:16px}
+.legal-text h2{font-size:17px;line-height:22px;font-weight:600;margin:20px 0 6px}
+.legal-text p,.legal-text li{font-size:15px;line-height:21px;color:var(--label2);margin:0 0 10px}
+.legal-text ul{padding-left:20px;margin:0 0 10px}
+.legal-text b,.legal-text strong{color:var(--label);font-weight:600}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media print{
   body{background:#fff;color:#000}
-  .bar,.upload,.actions,.toast,.about,.intro{display:none!important}
+  .bar,.upload,.actions,.toast,.about,.intro,.site-foot{display:none!important}
   main{margin-top:0}
   h1{margin-top:0}
   .card,.list{border:.5px solid #ccc}

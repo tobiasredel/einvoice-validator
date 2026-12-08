@@ -51,6 +51,8 @@ Das Tool hat **keine Benutzerverwaltung und kein TLS**. Beides muss der vorgelag
 | `MAX_BATCH` | `200` | maximale Dateien pro Lauf im Browser |
 | `ENGINE_TIMEOUT` | `120` | Zeitlimit je Engine in Sekunden |
 | `PORT` | `8000` | Port im Container |
+| `LEGAL_DIR` | leer | Ordner mit `impressum.html` und/oder `datenschutz.html` (HTML-Ausschnitte ohne `<html>`-Gerüst). Vorhandene Dateien erscheinen unter `/impressum` und `/datenschutz` und als Links unten auf der Seite; Änderungen gelten ohne Neustart. Für öffentlichen Betrieb in Deutschland nötig (§ 5 DDG, Art. 13 DSGVO). |
+| `SEARCH_INDEXING` | aus | `on` entfernt das `noindex` der Startseite und erlaubt Suchmaschinen per `/robots.txt` alles außer `/api/`. Standard ist `noindex` und `Disallow: /`. |
 
 ## Sizing
 

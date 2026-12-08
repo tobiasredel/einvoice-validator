@@ -12,6 +12,7 @@ import os
 import re
 import shlex
 import socket
+import tempfile
 import subprocess
 import sys
 import threading
@@ -43,9 +44,9 @@ def record(group, name, ok, detail=""):
     print(f"{label} [{group}] {name}{' — ' + str(detail)[:160] if detail and not ok else ''}", flush=True)
 
 
-def start(name=NAME, port=PORT, env=(), net=None):
+def start(name=NAME, port=PORT, env=(), net=None, extra=()):
     sh("docker", "rm", "-f", name)
-    cmd = ["docker", "run", "-d", "--name", name, *HARDEN, "-e", "PARALLEL=2"]
+    cmd = ["docker", "run", "-d", "--name", name, *HARDEN, "-e", "PARALLEL=2", *extra]
     for e in env:
         cmd += ["-e", e]
     cmd += ["--network", net] if net else ["-p", f"127.0.0.1:{port}:8000"]
@@ -294,6 +295,41 @@ if pat:
     record("Neutral", "keine verbotenen Begriffe im Quellcode und in der Doku", tree == "", tree)
 else:
     record("Neutral", "Prüfung auf verbotene Begriffe (EV_FORBIDDEN_PATTERN nicht gesetzt)", None)
+
+# ---------------------------------------------------------------- Rechtsseiten und Suchmaschinen
+
+
+def get(path):
+    try:
+        with urllib.request.urlopen(BASE + path, timeout=10) as r:
+            return r.status, dict(r.headers), r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, dict(e.headers), e.read()
+
+
+start()
+_s, _h, cfg = get("/api/config")
+record("Rechtsseiten", "ohne LEGAL_DIR: keine Links", json.loads(cfg).get("legal") == [], cfg[:120])
+record("Rechtsseiten", "ohne LEGAL_DIR: /impressum 404", get("/impressum")[0] == 404)
+record("Rechtsseiten", "Standard: Startseite noindex", b'name="robots" content="noindex"' in get("/")[2])
+record("Rechtsseiten", "Standard: robots.txt sperrt alles", b"Disallow: /\n" in get("/robots.txt")[2])
+legal = tempfile.mkdtemp()
+os.chmod(legal, 0o755)
+with open(os.path.join(legal, "impressum.html"), "w", encoding="utf-8") as f:
+    f.write("<h2>Angaben</h2><p>Musterbetreiber</p>")
+os.chmod(os.path.join(legal, "impressum.html"), 0o644)
+start(env=("LEGAL_DIR=/legal", "SEARCH_INDEXING=on"), extra=("-v", f"{legal}:/legal:ro"))
+_s, _h, cfg = get("/api/config")
+record("Rechtsseiten", "mit LEGAL_DIR: nur vorhandene Seiten verlinkt", json.loads(cfg).get("legal") == ["impressum"], cfg[-80:])
+status, h, body = get("/impressum")
+record("Rechtsseiten", "Impressum wird ausgeliefert", status == 200 and b"Musterbetreiber" in body and b"<title>Impressum" in body, status)
+record("Rechtsseiten", "Impressum mit Sicherheits-Headern", "script-src 'self'" in h.get("Content-Security-Policy", ""))
+record("Rechtsseiten", "fehlende Datenschutzseite: 404", get("/datenschutz")[0] == 404)
+record("Rechtsseiten", "SEARCH_INDEXING=on: Startseite ohne noindex", b"noindex" not in get("/")[2])
+robots = get("/robots.txt")[2]
+record("Rechtsseiten", "SEARCH_INDEXING=on: robots.txt sperrt nur /api/", b"Disallow: /api/" in robots and b"Disallow: /\n" not in robots, robots)
+sh("docker", "rm", "-f", NAME)
+sh("rm", "-rf", legal)
 
 # ---------------------------------------------------------------- Bericht
 

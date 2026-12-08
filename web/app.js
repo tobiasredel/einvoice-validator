@@ -24,7 +24,8 @@ const pick = o => (o && typeof o === "object" ? o[lang] ?? o.de : o);
 const num = (n, d = 1) => n.toLocaleString(lang === "de" ? "de-DE" : "en-GB", {maximumFractionDigits: d});
 const kb = n => n < 1024 ? t("{n} Byte", {n}) : `${num(n / 1024)} KB`;
 
-let config = {maxBytes: 25 * 1048576, maxBatch: 200, parallel: 2, versions: {}};
+let config = {maxBytes: 25 * 1048576, maxBatch: 200, parallel: 2, versions: {}, legal: []};
+const LEGAL_LABEL = {impressum: "Impressum", datenschutz: "Datenschutz"};
 
 function applyStatic() {
   document.documentElement.lang = lang;
@@ -34,6 +35,9 @@ function applyStatic() {
   document.querySelectorAll(".lang button").forEach(b => b.setAttribute("aria-pressed", b.dataset.lang === lang));
   $("#dropText").textContent = t("PDF mit ZUGFeRD/Factur-X oder reine XML (XRechnung, CII, UBL). Bis zu {n} Dateien auf einmal – bei mehreren mit Gesamtübersicht und ZIP-Download.", {n: config.maxBatch});
   const v = config.versions || {};
+  const legal = config.legal || [];
+  $("#legal").hidden = !legal.length;
+  $("#legal").innerHTML = legal.map(p => `<a href="/${esc(p)}">${esc(t(LEGAL_LABEL[p] || p))}</a>`).join("");
   $("#versions").textContent = v.mustang ? t("Mustang {m} · KoSIT-Validator {k} · XRechnung-Konfiguration {c} · KoSIT-Ansicht {w}", {m: v.mustang, k: v.kosit, c: v.kosit_config, w: v.viewer}) : "";
 }
 document.querySelectorAll(".lang button").forEach(b => b.onclick = () => {
@@ -99,7 +103,8 @@ async function post(url, file) {
     } catch (e) {
       return {error: {de: "Keine Verbindung zum Server.", en: "No connection to the server."}};
     }
-    if (res.status === 503) { await sleep((+res.headers.get("Retry-After") || 5) * 1000); continue; }
+    // 503: Warteschlange voll; 429: Anfragebegrenzung eines vorgelagerten Proxys. Beides heißt: kurz warten, erneut senden.
+    if (res.status === 503 || res.status === 429) { await sleep(Math.min(+res.headers.get("Retry-After") || 5, 30) * 1000); continue; }
     return {res};
   }
   return {error: {de: "Der Dienst ist gerade ausgelastet.", en: "The service is busy right now."}};

@@ -27,6 +27,13 @@ RETRY_AFTER = "5"
 VERSIONS = {"mustang": os.environ.get("MUSTANG_VERSION", ""), "kosit": os.environ.get("KOSIT_VERSION", ""),
             "kosit_config": os.environ.get("KOSIT_CONFIG_VERSION", ""), "viewer": os.environ.get("VIEWER_VERSION", "")}
 APP_VERSION = os.environ.get("APP_VERSION", "dev")
+# Optionale Rechtsseiten des Betreibers (Impressum, Datenschutz): HTML-Ausschnitte in LEGAL_DIR, z. B. als Volume eingebunden.
+# Sie werden je Aufruf gelesen, Änderungen gelten ohne Neustart. Ohne LEGAL_DIR gibt es weder Seiten noch Links.
+LEGAL_DIR = os.environ.get("LEGAL_DIR", "")
+LEGAL_PAGES = {"/impressum": ("impressum.html", "Impressum"), "/datenschutz": ("datenschutz.html", "Datenschutz")}
+# Suchmaschinen: Standard ist noindex (interner Betrieb). SEARCH_INDEXING=on erlaubt die Indexierung der Startseite.
+INDEXING = os.environ.get("SEARCH_INDEXING", "").strip().lower() in ("1", "true", "on", "yes")
+NOINDEX = b'<meta name="robots" content="noindex">\n'
 
 _slots = threading.BoundedSemaphore(PARALLEL)
 _waiting = 0
@@ -167,6 +174,39 @@ def read_body(environ):
     return environ["wsgi.input"].read(length) if 0 < length <= MAX_BYTES else length
 
 
+def legal_file(path):
+    name = LEGAL_PAGES[path][0]
+    full = os.path.join(LEGAL_DIR, name) if LEGAL_DIR else ""
+    return full if full and os.path.isfile(full) else None
+
+
+def legal_available():
+    return [p.lstrip("/") for p in LEGAL_PAGES if legal_file(p)]
+
+
+LEGAL_TEMPLATE = """<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{title} – E-Rechnung prüfen</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/icon.png">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body class="legal-page">
+<main>
+<p class="back"><a href="/">E-Rechnung prüfen</a></p>
+<h1>{title}</h1>
+<div class="legal-text">
+{body}
+</div>
+</main>
+</body>
+</html>
+"""
+
+
 STATIC = {"/": "index.html", "/app.js": "app.js", "/app.css": "app.css", "/i18n.js": "i18n.js", "/icon.png": "icon.png"}
 
 
@@ -195,11 +235,24 @@ def route(method, path, environ, sr):
             return respond(sr, "200 OK", b"ok", "text/plain")
         if path == "/api/config":
             return as_json(sr, "200 OK", {"languages": list(i18n.LANGS), "maxBytes": MAX_BYTES, "maxBatch": MAX_BATCH,
-                                          "parallel": PARALLEL, "versions": VERSIONS, "version": APP_VERSION})
+                                          "parallel": PARALLEL, "versions": VERSIONS, "version": APP_VERSION,
+                                          "legal": legal_available()})
+        if path == "/robots.txt":
+            body = b"User-agent: *\nDisallow: /api/\n" if INDEXING else b"User-agent: *\nDisallow: /\n"
+            return respond(sr, "200 OK", body, "text/plain; charset=utf-8", cache="no-cache")
+        if path in LEGAL_PAGES:
+            full = legal_file(path)
+            if not full:
+                return respond(sr, "404 Not Found", b"not found", "text/plain")
+            with open(full, encoding="utf-8") as f:
+                page = LEGAL_TEMPLATE.format(title=LEGAL_PAGES[path][1], body=f.read())
+            return respond(sr, "200 OK", page.encode("utf-8"), "text/html; charset=utf-8", cache="no-cache")
         name = STATIC.get(path)
         if name:
             with open(os.path.join(WEB, name), "rb") as f:
                 body = f.read()
+            if name == "index.html" and INDEXING:
+                body = body.replace(NOINDEX, b"")
             ctype = mimetypes.guess_type(name)[0] or "application/octet-stream"
             if ctype.startswith("text/") or ctype.endswith("javascript"):
                 ctype += "; charset=utf-8"

@@ -17,6 +17,8 @@ const I18N_EN = {
   "Dateien auswählen": "Choose files",
   "Dateien werden nur für die Prüfung verarbeitet und danach sofort gelöscht. Es wird nichts gespeichert oder protokolliert.": "Files are processed only for the check and deleted immediately afterwards. Nothing is stored or logged.",
   "Was wird geprüft?": "What is checked?",
+  "Impressum": "Legal notice",
+  "Datenschutz": "Privacy policy",
   "PDF mit ZUGFeRD/Factur-X oder reine XML (XRechnung, CII, UBL). Bis zu {n} Dateien auf einmal – bei mehreren mit Gesamtübersicht und ZIP-Download.": "PDF with ZUGFeRD/Factur-X or plain XML (XRechnung, CII, UBL). Up to {n} files at once; several files get an overview and a ZIP download.",
   "Mustang {m} · KoSIT-Validator {k} · XRechnung-Konfiguration {c} · KoSIT-Ansicht {w}": "Mustang {m} · KoSIT validator {k} · XRechnung configuration {c} · KoSIT viewer {w}",
   "{n} Byte": "{n} bytes",
